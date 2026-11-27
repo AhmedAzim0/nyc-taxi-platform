@@ -1,0 +1,5 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pyhive[hive]==0.7.0
+thrift==0.20.0
+thrift-sasl==0.4.3

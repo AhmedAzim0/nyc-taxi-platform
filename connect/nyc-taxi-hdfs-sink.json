@@ -1,0 +1,19 @@
+{
+  "name": "nyc-taxi-hdfs-sink",
+  "config": {
+    "connector.class": "io.confluent.connect.hdfs3.Hdfs3SinkConnector",
+    "tasks.max": "3",
+    "topics": "nyc_taxi_trips",
+    "hdfs.url": "hdfs://namenode:9000",
+    "flush.size": "50",
+    "rotate.interval.ms": "30000",
+    "topics.dir": "/data/nyc_taxi",
+    "logs.dir": "/data/nyc_taxi/logs",
+    "format.class": "io.confluent.connect.hdfs3.json.JsonFormat",
+    "hive.integration": "false",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false",
+    "storage.class": "io.confluent.connect.hdfs3.storage.Hdfs3Storage"
+  }
+}
