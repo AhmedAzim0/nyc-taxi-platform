@@ -20,3 +20,23 @@ The **NYC Taxi Platform** is a containerized streaming and batch data engineerin
 | **Query & Metadata** | `metastore-db`, `hive-metastore`, `hiveserver2`, `hive-init` | `9083`, `10000`, `10002` |
 | **Analytics** | `spark`, `spark-worker`, `spark-job` | `8080`, `7077` |
 | **Applications** | `api`, `dashboard` | `8000`, `3000` |
+
+
+## How to Bring Up the Entire Project
+
+#### **Start core ingestion & storage (auto-registers connector & Hive tables):**
+
+docker compose up -d --build
+
+#### **Start your producer in a separate terminal:**
+
+"path de python.exe" "path de producer.py"
+
+#### **Run the Spark batch aggregation (analytics profile):**
+
+docker compose --profile analytics up -d spark spark-worker
+docker compose --profile analytics run --rm spark-job
+
+#### **Launch FastAPI & Dash (apps profile) and open http://localhost:3000:**
+
+docker compose --profile apps up -d --build api dashboard
