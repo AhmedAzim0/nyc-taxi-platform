@@ -1,0 +1,12 @@
+# Lightweight historical exploration; no Kafka/Hive dependency.
+services:
+  analytics:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      LIVE_ENABLED: "false"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"

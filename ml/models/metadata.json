@@ -1,0 +1,20 @@
+{
+  "version": "baseline-1",
+  "trained_at": "2026-11-27T20:26:39.999572+00:00",
+  "dataset": "yellow_2024-01_sample.parquet",
+  "train_rows": 79908,
+  "test_rows": 19978,
+  "split": "chronological 80/20",
+  "metrics": {
+    "fare_mae": 1.99,
+    "duration_mae": 3.28
+  },
+  "features": [
+    "pickup_zone",
+    "dropoff_zone",
+    "hour",
+    "day_of_week",
+    "distance_miles"
+  ],
+  "caveat": "Historical research baseline, not a production fare quote."
+}
