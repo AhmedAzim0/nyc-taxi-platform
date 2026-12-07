@@ -1,85 +1,75 @@
-import os
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pyhive import hive
+import logging, os
+from contextlib import asynccontextmanager
+from datetime import date
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+import analytics, live
 
-HIVE_HOST = os.getenv("HIVE_HOST", "hiveserver2")
-HIVE_PORT = int(os.getenv("HIVE_PORT", "10000"))
-
-app = FastAPI(title="NYC Taxi Platform API")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-def query_hive(sql: str) -> list[dict]:
-    conn = hive.Connection(host=HIVE_HOST, port=HIVE_PORT, database="nyc_taxi_db")
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger(__name__)
+ROOT = Path(__file__).resolve().parents[1]
+@asynccontextmanager
+async def lifespan(app):
+    live.start()
+    yield
+app = FastAPI(title='NYC Taxi Analytics API', version='0.2.0', lifespan=lifespan)
+app.mount('/static',StaticFiles(directory=Path(__file__).parent/'static'),name='static')
+@app.get('/')
+def index(): return FileResponse(Path(__file__).parent/'static/index.html')
+@app.get('/health')
+def health(): return {'status':'ok','meaning':'API process is running; see /api/status for data dependencies'}
+@app.get('/api/status')
+def status():
     try:
-        cursor = conn.cursor()
-        cursor.execute(sql)
-        cols = [desc[0].split(".")[-1] for desc in cursor.description]
-        return [dict(zip(cols, row)) for row in cursor.fetchall()]
-    finally:
-        conn.close()
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-
-@app.get("/api/kpis")
-def get_kpis():
+        data=analytics.load_trips(); historical={'available':True,'rows':len(data),'file':analytics.DATA_PATH.name}
+    except Exception:
+        log.exception('Historical source unavailable'); historical={'available':False,'message':'Historical data unavailable; check server logs and TRIPS_PARQUET.'}
+    from model_service import model_status
+    return {'historical':historical,'stream':live.snapshot(),'models':model_status()}
+@app.get('/api/analytics')
+def analytics_endpoint(start:date|None=None,end:date|None=None,zone:int|None=Query(None,ge=1,le=265),payment:int|None=Query(None,ge=0,le=6)):
+    if start and end and start>end: raise HTTPException(422,'Start date must not be after end date')
+    try: return analytics.summary(start,end,zone,payment)
+    except Exception:
+        log.exception('Historical query failed'); raise HTTPException(503,'Historical data unavailable or invalid')
+@app.get('/api/live')
+def live_endpoint(): return live.snapshot()
+@app.get('/api/zones')
+def zones(): return FileResponse(ROOT/'data/taxi_zones.geojson',media_type='application/geo+json')
+class Prediction(BaseModel):
+    pickup_zone:int=Field(ge=1,le=265)
+    dropoff_zone:int=Field(ge=1,le=265)
+    hour:int=Field(ge=0,le=23)
+    day_of_week:int=Field(ge=0,le=6,description='Monday = 0')
+    distance_miles:float=Field(gt=0,le=100)
+@app.post('/api/ml/predict')
+def predict(request:Prediction):
+    from model_service import predict_trip
+    try: return predict_trip(request.model_dump())
+    except FileNotFoundError: raise HTTPException(503,'Models not trained. See ML setup in README.')
+    except Exception:
+        log.exception('Prediction failed'); raise HTTPException(503,'Prediction unavailable')
+# Keep original Hive-backed endpoints compatible with existing Dash and Spark.
+def query_hive(sql):
+    from pyhive import hive
+    conn=hive.Connection(host=os.getenv('HIVE_HOST','hiveserver2'),port=int(os.getenv('HIVE_PORT','10000')),database='nyc_taxi_db')
     try:
-        rows = query_hive(
-            """
-            SELECT
-                COUNT(*) AS total_trips,
-                ROUND(AVG(trip_distance), 2) AS avg_distance,
-                ROUND(AVG(fare_amount), 2) AS avg_fare,
-                ROUND(SUM(total_amount), 2) AS total_revenue
-            FROM yellow_trips_raw
-            """
-        )
-        return rows[0] if rows else {}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-
-@app.get("/api/top-zones")
-def get_top_zones(limit: int = 10):
-    try:
-        return query_hive(
-            f"""
-            SELECT
-                PULocationID AS pickup_zone,
-                COUNT(*) AS total_trips,
-                ROUND(SUM(total_amount), 2) AS total_revenue,
-                ROUND(AVG(tip_amount), 2) AS avg_tip
-            FROM yellow_trips_raw
-            WHERE PULocationID IS NOT NULL
-            GROUP BY PULocationID
-            ORDER BY total_trips DESC
-            LIMIT {int(limit)}
-            """
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-
-@app.get("/api/summary")
-def get_spark_summary(limit: int = 25):
-    try:
-        return query_hive(
-            f"""
-            SELECT *
-            FROM yellow_trips_summary
-            ORDER BY total_trips DESC
-            LIMIT {int(limit)}
-            """
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        c=conn.cursor(); c.execute(sql); cols=[d[0].split('.')[-1] for d in c.description]; return [dict(zip(cols,row)) for row in c.fetchall()]
+    finally: conn.close()
+def hive_query(sql):
+    try: return query_hive(sql)
+    except Exception:
+        log.exception('Hive query failed'); raise HTTPException(503,'Hive unavailable or query failed')
+@app.get('/api/kpis')
+def kpis():
+    rows=hive_query('SELECT COUNT(*) AS total_trips, ROUND(AVG(trip_distance),2) AS avg_distance, ROUND(AVG(fare_amount),2) AS avg_fare, ROUND(SUM(total_amount),2) AS total_revenue FROM yellow_trips_raw')
+    return rows[0] if rows else {}
+@app.get('/api/top-zones')
+def top_zones(limit:int=Query(10,ge=1,le=100)):
+    return hive_query(f'SELECT PULocationID AS pickup_zone, COUNT(*) AS total_trips, ROUND(SUM(total_amount),2) AS total_revenue, ROUND(AVG(tip_amount),2) AS avg_tip FROM yellow_trips_raw WHERE PULocationID IS NOT NULL GROUP BY PULocationID ORDER BY total_trips DESC LIMIT {limit}')
+@app.get('/api/summary')
+def spark_summary(limit:int=Query(25,ge=1,le=100)):
+    return hive_query(f'SELECT * FROM yellow_trips_summary ORDER BY total_trips DESC LIMIT {limit}')
