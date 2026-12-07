@@ -7,7 +7,7 @@
     "hdfs.url": "hdfs://namenode:9000",
     "flush.size": "50",
     "rotate.interval.ms": "30000",
-    "topics.dir": "/data/nyc_taxi",
+    "topics.dir": "/data/nyc_taxi/topics",
     "logs.dir": "/data/nyc_taxi/logs",
     "format.class": "io.confluent.connect.hdfs3.json.JsonFormat",
     "hive.integration": "false",

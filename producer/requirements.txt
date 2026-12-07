@@ -1,4 +1,4 @@
-kafka-python  
-confluent-kafka  
-pyarrow  
-pandas
+kafka-python==2.2.15
+pyarrow==19.0.1
+pandas==2.2.3
+python-dotenv==1.0.1

@@ -324,13 +324,31 @@ services:
     command: >
       "echo 'Registering nyc-taxi-hdfs-sink connector...' &&
        curl -sf -X POST -H 'Content-Type: application/json' --data @/config/nyc-taxi-hdfs-sink.json http://kafka-connect:8083/connectors ||
-       echo 'Connector already registered; skipping POST.'"
+       { echo 'Registration failed; checking for an existing connector'; curl -sf http://kafka-connect:8083/connectors/nyc-taxi-hdfs-sink >/dev/null; }"
+    networks: [platform]
+    restart: "no"
+
+  # Historical replay is explicitly opt-in; it is not a live taxi feed.
+  producer:
+    profiles: ["replay"]
+    build:
+      context: .
+      dockerfile: producer/Dockerfile
+    depends_on:
+      kafka-init: {condition: service_completed_successfully}
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
+      KAFKA_TOPIC: nyc_taxi_trips
+      PARQUET_PATH: /app/data/yellow_2024-01_sample.parquet
+      PRODUCE_INTERVAL: ${PRODUCE_INTERVAL:-0.5}
     networks: [platform]
     restart: "no"
 
   # ---------------- API & Dash visualization nodes ----------------
   api:
-    build: ./api
+    build:
+      context: .
+      dockerfile: api/Dockerfile
     container_name: nyc-taxi-api
     profiles: ["apps"]
     depends_on:
@@ -342,6 +360,7 @@ services:
       KAFKA_TOPIC: nyc_taxi_trips
       HIVE_HOST: hiveserver2
       HIVE_PORT: 10000
+      LIVE_ENABLED: "true"
     networks: [platform]
 
   dashboard:
