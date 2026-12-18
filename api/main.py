@@ -73,3 +73,9 @@ def top_zones(limit:int=Query(10,ge=1,le=100)):
 @app.get('/api/summary')
 def spark_summary(limit:int=Query(25,ge=1,le=100)):
     return hive_query(f'SELECT * FROM yellow_trips_summary ORDER BY total_trips DESC LIMIT {limit}')
+@app.get('/api/january-trends')
+def january_trends():
+    by_hour=hive_query('SELECT pickup_hour AS hour, COUNT(*) AS trips FROM yellow_trips_january_enriched GROUP BY pickup_hour ORDER BY pickup_hour')
+    by_weekday=hive_query('SELECT weekday, COUNT(*) AS trips FROM yellow_trips_january_enriched GROUP BY weekday ORDER BY weekday')
+    by_date=hive_query('SELECT pickup_date, COUNT(*) AS trips, ROUND(AVG(duration_min),2) AS avg_duration_min FROM yellow_trips_january_enriched GROUP BY pickup_date ORDER BY pickup_date')
+    return {'by_hour':by_hour,'by_weekday':by_weekday,'by_date':by_date}

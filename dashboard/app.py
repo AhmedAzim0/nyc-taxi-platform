@@ -25,6 +25,16 @@ app.layout = html.Div(
                 dcc.Graph(id="payment-pie-chart"),
             ],
         ),
+        html.H2("January 2024 trip patterns", style={"color": "#0f172a", "marginTop": "32px"}),
+        html.Div(id="enriched-data-status", style={"color": "#64748b", "marginBottom": "12px"}),
+        html.Div(
+            style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "20px"},
+            children=[
+                dcc.Graph(id="pickup-hour-chart"),
+                dcc.Graph(id="weekday-chart"),
+                dcc.Graph(id="duration-chart"),
+            ],
+        ),
     ],
 )
 
@@ -48,6 +58,10 @@ def card(title: str, value: str):
     Output("kpi-cards", "children"),
     Output("zones-bar-chart", "figure"),
     Output("payment-pie-chart", "figure"),
+    Output("pickup-hour-chart", "figure"),
+    Output("weekday-chart", "figure"),
+    Output("duration-chart", "figure"),
+    Output("enriched-data-status", "children"),
     Input("refresh-timer", "n_intervals"),
 )
 def update_dashboard(_):
@@ -86,7 +100,62 @@ def update_dashboard(_):
         bar_fig = px.bar(title="Waiting for trip data in Hive...")
         rev_fig = px.bar(title="Waiting for trip data in Hive...")
 
-    return cards, bar_fig, rev_fig
+    try:
+        response = requests.get(f"{API_BASE_URL}/api/january-trends", timeout=10)
+        response.raise_for_status()
+        trends = response.json()
+    except requests.RequestException as error:
+        unavailable = px.bar(title="January enriched data is unavailable")
+        status = (
+            "Run the Spark batch aggregation after Hive has January trip data. "
+            f"API request failed: {error}"
+        )
+        return cards, bar_fig, rev_fig, unavailable, unavailable, unavailable, status
+
+    hours_df = pd.DataFrame(trends["by_hour"])
+    weekday_df = pd.DataFrame(trends["by_weekday"])
+    dates_df = pd.DataFrame(trends["by_date"])
+
+    hour_fig = (
+        px.bar(hours_df, x="hour", y="trips", title="Pickup trips by hour")
+        if not hours_df.empty
+        else px.bar(title="No January pickup-hour data")
+    )
+    weekday_names = {
+        1: "Sunday",
+        2: "Monday",
+        3: "Tuesday",
+        4: "Wednesday",
+        5: "Thursday",
+        6: "Friday",
+        7: "Saturday",
+    }
+    if not weekday_df.empty:
+        weekday_df["weekday_name"] = weekday_df["weekday"].map(weekday_names)
+        weekday_fig = px.bar(
+            weekday_df,
+            x="weekday_name",
+            y="trips",
+            category_orders={"weekday_name": list(weekday_names.values())},
+            title="Pickup trips by weekday",
+        )
+    else:
+        weekday_fig = px.bar(title="No January weekday data")
+
+    duration_fig = (
+        px.line(
+            dates_df,
+            x="pickup_date",
+            y="avg_duration_min",
+            markers=True,
+            title="Average trip duration by pickup date",
+            labels={"pickup_date": "Pickup date", "avg_duration_min": "Minutes"},
+        )
+        if not dates_df.empty
+        else px.line(title="No January trip-duration data")
+    )
+    status = "Showing January 2024 enriched trips from Hive."
+    return cards, bar_fig, rev_fig, hour_fig, weekday_fig, duration_fig, status
 
 
 if __name__ == "__main__":

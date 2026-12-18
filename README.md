@@ -93,7 +93,10 @@ docker compose --profile analytics run --rm spark-job
 The job writes the January 2024 enriched trips, including pickup date, hour,
 weekday, and trip duration, to `nyc_taxi_db.yellow_trips_january_enriched`.
 It also updates `nyc_taxi_db.yellow_trips_summary` from the full raw trips
-table. The Spark UI is at [http://localhost:8080](http://localhost:8080).
+table. The Dash dashboard at [http://localhost:3000](http://localhost:3000)
+reads the enriched table to show pickup-hour and weekday counts, plus daily
+average trip duration. Run the Spark job before opening those charts. The Spark
+UI is at [http://localhost:8080](http://localhost:8080).
 
 Run diagnostics after starting the relevant services (including `apps` and
 `analytics` if you want those checks):
