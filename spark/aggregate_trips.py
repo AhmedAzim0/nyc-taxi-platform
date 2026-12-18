@@ -12,6 +12,31 @@ def main() -> None:
 
     raw_df = spark.table("nyc_taxi_db.yellow_trips_raw")
 
+    trips = (
+        raw_df.withColumn("pickup_date", F.to_date("tpep_pickup_datetime"))
+        .withColumn("pickup_hour", F.hour("tpep_pickup_datetime"))
+        .withColumn("weekday", F.dayofweek("tpep_pickup_datetime"))
+        .withColumn(
+            "duration_min",
+            (
+                F.unix_timestamp("tpep_dropoff_datetime")
+                - F.unix_timestamp("tpep_pickup_datetime")
+            )
+            / 60,
+        )
+        .filter(F.col("pickup_date").between("2024-01-01", "2024-01-31"))
+        .cache()
+    )
+    trip_count = trips.count()
+    trips.write.mode("overwrite").format("parquet").saveAsTable(
+        "nyc_taxi_db.yellow_trips_january_enriched"
+    )
+    print(
+        f"Saved {trip_count} January 2024 trips to "
+        "nyc_taxi_db.yellow_trips_january_enriched"
+    )
+    trips.unpersist()
+
     cleaned_df = raw_df.filter(
         (F.col("PULocationID").isNotNull())
         & (F.col("total_amount").isNotNull())

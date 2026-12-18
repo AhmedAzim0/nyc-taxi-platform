@@ -14,6 +14,7 @@
     "key.converter": "org.apache.kafka.connect.storage.StringConverter",
     "value.converter": "org.apache.kafka.connect.json.JsonConverter",
     "value.converter.schemas.enable": "false",
-    "storage.class": "io.confluent.connect.hdfs3.storage.Hdfs3Storage"
+    "storage.class": "io.confluent.connect.hdfs3.storage.HdfsStorage",
+    "confluent.topic.bootstrap.servers": "kafka-1:9092,kafka-2:9092,kafka-3:9092"
   }
 }

@@ -90,8 +90,10 @@ docker compose --profile analytics up -d spark spark-worker
 docker compose --profile analytics run --rm spark-job
 ```
 
-The job writes `nyc_taxi_db.yellow_trips_summary`. The Spark UI is at
-[http://localhost:8080](http://localhost:8080).
+The job writes the January 2024 enriched trips, including pickup date, hour,
+weekday, and trip duration, to `nyc_taxi_db.yellow_trips_january_enriched`.
+It also updates `nyc_taxi_db.yellow_trips_summary` from the full raw trips
+table. The Spark UI is at [http://localhost:8080](http://localhost:8080).
 
 Run diagnostics after starting the relevant services (including `apps` and
 `analytics` if you want those checks):
