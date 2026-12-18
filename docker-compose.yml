@@ -223,10 +223,10 @@ services:
       - ./hadoop/hdfs-site.xml:/opt/hive/conf/hdfs-site.xml:ro
     entrypoint: ["/bin/bash", "-lc"]
     command: >
-      "until beeline -u jdbc:hive2://hiveserver2:10000 -e 'SHOW DATABASES;' >/dev/null 2>&1; do
+      "until /opt/hive/bin/beeline -u jdbc:hive2://hiveserver2:10000 -e 'SHOW DATABASES;' >/dev/null 2>&1; do
          echo 'Waiting for HiveServer2...'; sleep 5;
        done &&
-       beeline -u jdbc:hive2://hiveserver2:10000 -f /opt/hive/init.hql"
+       /opt/hive/bin/beeline -u jdbc:hive2://hiveserver2:10000 -f /opt/hive/init.hql"
     networks: [platform]
     restart: "no"
 
