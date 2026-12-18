@@ -12,7 +12,7 @@ app.title = "NYC Taxi Analytics Dashboard"
 app.layout = html.Div(
     style={"fontFamily": "Inter, Arial, sans-serif", "padding": "24px", "backgroundColor": "#f8fafc"},
     children=[
-        html.H1("NYC Yellow Taxi Live & Batch Analytics", style={"color": "#0f172a"}),
+        html.H1("NYC Yellow Taxi Historical & Batch Analytics", style={"color": "#0f172a"}),
         dcc.Interval(id="refresh-timer", interval=5000, n_intervals=0),
         html.Div(
             id="kpi-cards",

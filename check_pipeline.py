@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 from urllib.error import URLError
 from urllib.request import urlopen
 
-KAFKA_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:19092").split(",")
 KAFKA_TOPIC = os.getenv("KAFKA_TOPIC", "nyc_taxi_trips")
 CONNECT_URL = os.getenv("CONNECT_URL", "http://localhost:8083")
 API_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
@@ -30,14 +29,25 @@ def run_cmd(cmd: list[str], timeout: int = 30) -> tuple[int, str, float]:
         return 124, f"Timed out after {timeout}s", elapsed_ms
 
 
+def http_get_status(url: str, timeout: int = 10) -> tuple[bool, float, str]:
+    start = time.perf_counter()
+    try:
+        with urlopen(url, timeout=timeout) as resp:
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            return True, elapsed_ms, ""
+    except (URLError, TimeoutError) as exc:
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        return False, elapsed_ms, str(exc)
+
+
 def http_get_json(url: str, timeout: int = 10) -> tuple[bool, object, float]:
     start = time.perf_counter()
     try:
         with urlopen(url, timeout=timeout) as resp:
-            body = resp.read().decode("utf-8")
+            payload = json.loads(resp.read().decode("utf-8"))
             elapsed_ms = (time.perf_counter() - start) * 1000
-            return True, json.loads(body), elapsed_ms
-    except (URLError, TimeoutError, json.JSONDecodeError, Exception) as exc:
+            return True, payload, elapsed_ms
+    except (URLError, TimeoutError, json.JSONDecodeError) as exc:
         elapsed_ms = (time.perf_counter() - start) * 1000
         return False, str(exc), elapsed_ms
 
@@ -118,15 +128,15 @@ def check_hive() -> None:
 
 def check_spark() -> None:
     print("\n--- 4. SPARK (READING FROM HIVE) ---")
-    ok, _, ui_ms = http_get_json("http://localhost:8080")
+    ok, ui_ms, error = http_get_status("http://localhost:8080")
     if ok:
         print(f"[OK] Spark Master Web UI reachable at :8080 ({ui_ms:.1f} ms)")
     else:
-        print(f"[INFO] Spark Master Web UI :8080 not reachable (start with --profile analytics if needed): {ui_ms:.1f} ms")
+        print(f"[INFO] Spark Master Web UI :8080 not reachable (start with --profile analytics if needed): {error} ({ui_ms:.1f} ms)")
 
     rc, out, sp_ms = run_cmd([
         "docker", "exec", "spark",
-        "/opt/spark/bin/spark-submit",
+        "/opt/spark/bin/spark-sql",
         "--master", "spark://spark:7077",
         "--conf", "spark.sql.catalogImplementation=hive",
         "-e", "SELECT COUNT(*) FROM nyc_taxi_db.yellow_trips_raw;",
@@ -134,7 +144,7 @@ def check_spark() -> None:
     if rc == 0:
         print(f"[OK] Spark read from Hive succeeded ({sp_ms:.1f} ms)")
     else:
-        print(f"[INFO] Spark live Hive check skipped/failed ({sp_ms:.1f} ms) — ensure 'spark' container is running")
+        print(f"[INFO] Spark SQL/Hive check skipped or failed ({sp_ms:.1f} ms) — start the analytics profile and check Hive readiness: {out}")
 
 
 def check_api_and_latency() -> None:

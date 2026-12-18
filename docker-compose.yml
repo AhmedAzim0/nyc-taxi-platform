@@ -37,7 +37,7 @@ services:
     image: apache/kafka:3.9.1
     hostname: kafka-2
     container_name: kafka-2
-    ports: ["29092:29092"]
+    ports: ["29092:19092"]
     environment:
       KAFKA_NODE_ID: 2
       KAFKA_PROCESS_ROLES: broker,controller
@@ -68,7 +68,7 @@ services:
     image: apache/kafka:3.9.1
     hostname: kafka-3
     container_name: kafka-3
-    ports: ["39092:39092"]
+    ports: ["39092:19092"]
     environment:
       KAFKA_NODE_ID: 3
       KAFKA_PROCESS_ROLES: broker,controller
@@ -160,7 +160,7 @@ services:
     environment:
       POSTGRES_DB: metastore
       POSTGRES_USER: hive
-      POSTGRES_PASSWORD: hive_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env file}
     volumes: [metastore-db-data:/var/lib/postgresql/data]
     networks: [platform]
     healthcheck:
@@ -183,7 +183,7 @@ services:
         -Djavax.jdo.option.ConnectionDriverName=org.postgresql.Driver
         -Djavax.jdo.option.ConnectionURL=jdbc:postgresql://metastore-db:5432/metastore
         -Djavax.jdo.option.ConnectionUserName=hive
-        -Djavax.jdo.option.ConnectionPassword=hive_dev_password
+        -Djavax.jdo.option.ConnectionPassword=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env file}
         -Dhive.metastore.uris=thrift://hive-metastore:9083
     ports: ["9083:9083"]
     volumes:
@@ -340,7 +340,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
       KAFKA_TOPIC: nyc_taxi_trips
       PARQUET_PATH: /app/data/yellow_2024-01_sample.parquet
-      PRODUCE_INTERVAL: ${PRODUCE_INTERVAL:-0.5}
+      PRODUCE_INTERVAL: ${PRODUCE_INTERVAL:-0}
     networks: [platform]
     restart: "no"
 

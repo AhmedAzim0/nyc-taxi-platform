@@ -18,7 +18,7 @@ def main():
     logging.basicConfig(level=logging.INFO)
     path=Path(os.getenv('PARQUET_PATH','data/yellow_2024-01_sample.parquet'))
     if not path.exists(): raise FileNotFoundError(f'Parquet file not found: {path}')
-    interval=float(os.getenv('PRODUCE_INTERVAL','0.5'))
+    interval=float(os.getenv('PRODUCE_INTERVAL','0'))
     if interval<0: raise ValueError('PRODUCE_INTERVAL must be nonnegative')
     topic=os.getenv('KAFKA_TOPIC','nyc_taxi_trips')
     producer=KafkaProducer(bootstrap_servers=os.getenv('KAFKA_BOOTSTRAP_SERVERS','localhost:19092,localhost:29092,localhost:39092').split(','), key_serializer=lambda v:str(v).encode(),value_serializer=lambda v:json.dumps(v,allow_nan=False).encode(),acks='all',retries=3)

@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
+.env
 .env.local
 data/*.parquet
 !data/yellow_2024-01_sample.parquet
