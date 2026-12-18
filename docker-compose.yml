@@ -199,6 +199,7 @@ services:
       - hive-metastore
     environment:
       SERVICE_NAME: hiveserver2
+      IS_RESUME: "true"
       SERVICE_OPTS: >-
         -Dhive.metastore.uris=thrift://hive-metastore:9083
     ports: ["10000:10000", "10002:10002"]
