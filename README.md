@@ -83,20 +83,24 @@ messages arriving after the API starts; it is process-local and does not turn
 the historical replay into a live taxi feed. To see the monitor receive replay
 messages, start the apps before starting the producer.
 
-To run the Spark batch aggregation after data has reached Hive:
+To run the Spark batch aggregation after Kafka Connect has written trip JSON
+files to HDFS:
 
 ```powershell
 docker compose --profile analytics up -d spark spark-worker
 docker compose --profile analytics run --rm spark-job
 ```
 
-The job writes the January 2024 enriched trips, including pickup date, hour,
-weekday, and trip duration, to `nyc_taxi_db.yellow_trips_january_enriched`.
-It also updates `nyc_taxi_db.yellow_trips_summary` from the full raw trips
-table. The Dash dashboard at [http://localhost:3000](http://localhost:3000)
-reads the enriched table to show pickup-hour and weekday counts, plus daily
-average trip duration. Run the Spark job before opening those charts. The Spark
-UI is at [http://localhost:8080](http://localhost:8080).
+The job reads the Kafka sink's JSON files directly from HDFS and writes Parquet
+data to Hive table locations. This avoids Spark 3.5's bundled Hive 2.3 client,
+which is incompatible with the platform's Hive 4 metastore. It writes the
+January 2024 enriched trips, including pickup date, hour, weekday, and trip
+duration, to `nyc_taxi_db.yellow_trips_january_enriched`, and updates
+`nyc_taxi_db.yellow_trips_summary`. The Dash dashboard at
+[http://localhost:3000](http://localhost:3000) reads the enriched table to show
+pickup-hour and weekday counts, plus daily average trip duration. Run the Spark
+job after the sink has delivered the trips. The Spark UI is at
+[http://localhost:8080](http://localhost:8080).
 
 Run diagnostics after starting the relevant services (including `apps` and
 `analytics` if you want those checks):

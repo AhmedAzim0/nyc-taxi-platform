@@ -1,7 +1,7 @@
 import check_pipeline
 
 
-def test_spark_check_uses_spark_sql_cli(monkeypatch, capsys):
+def test_spark_check_reads_hdfs_json_with_spark_sql(monkeypatch, capsys):
     commands = []
 
     monkeypatch.setattr(
@@ -19,5 +19,5 @@ def test_spark_check_uses_spark_sql_cli(monkeypatch, capsys):
 
     assert commands[0][3] == "/opt/spark/bin/spark-sql"
     assert "-e" in commands[0]
-    assert "SELECT COUNT(*) FROM nyc_taxi_db.yellow_trips_raw;" in commands[0]
-    assert "Spark read from Hive succeeded" in capsys.readouterr().out
+    assert "json.`hdfs://namenode:9000/data/nyc_taxi/topics/nyc_taxi_trips`" in commands[0]
+    assert "Spark read from HDFS succeeded" in capsys.readouterr().out

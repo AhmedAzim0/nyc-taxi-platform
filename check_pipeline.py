@@ -127,7 +127,7 @@ def check_hive() -> None:
 
 
 def check_spark() -> None:
-    print("\n--- 4. SPARK (READING FROM HIVE) ---")
+    print("\n--- 4. SPARK (READING HDFS JSON) ---")
     ok, ui_ms, error = http_get_status("http://localhost:8080")
     if ok:
         print(f"[OK] Spark Master Web UI reachable at :8080 ({ui_ms:.1f} ms)")
@@ -138,18 +138,24 @@ def check_spark() -> None:
         "docker", "exec", "spark",
         "/opt/spark/bin/spark-sql",
         "--master", "spark://spark:7077",
-        "--conf", "spark.sql.catalogImplementation=hive",
-        "-e", "SELECT COUNT(*) FROM nyc_taxi_db.yellow_trips_raw;",
+        "-e", "SELECT COUNT(*) FROM json.`hdfs://namenode:9000/data/nyc_taxi/topics/nyc_taxi_trips`;",
     ], timeout=60)
     if rc == 0:
-        print(f"[OK] Spark read from Hive succeeded ({sp_ms:.1f} ms)")
+        lines = [ln.strip() for ln in out.splitlines() if ln.strip().isdigit()]
+        count_val = lines[-1] if lines else out
+        print(f"[OK] Spark read from HDFS succeeded ({sp_ms:.1f} ms) | Rows: {count_val}")
     else:
-        print(f"[INFO] Spark SQL/Hive check skipped or failed ({sp_ms:.1f} ms) — start the analytics profile and check Hive readiness: {out}")
+        print(f"[INFO] Spark HDFS JSON check skipped or failed ({sp_ms:.1f} ms) — start the analytics profile and check HDFS readiness: {out}")
 
 
 def check_api_and_latency() -> None:
     print("\n--- 5. FASTAPI & QUERY LATENCY ---")
-    endpoints = ["/health", "/api/kpis", "/api/top-zones?limit=5"]
+    endpoints = [
+        "/health",
+        "/api/kpis",
+        "/api/top-zones?limit=5",
+        "/api/january-trends",
+    ]
     for ep in endpoints:
         ok, payload, ms = http_get_json(f"{API_URL}{ep}")
         if ok:

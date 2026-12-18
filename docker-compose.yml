@@ -275,7 +275,6 @@ services:
     command: >
       /opt/spark/bin/spark-submit
       --master spark://spark:7077
-      --conf spark.sql.catalogImplementation=hive
       /opt/spark-apps/aggregate_trips.py
     networks: [platform]
     restart: "no"
